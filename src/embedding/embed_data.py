@@ -1,25 +1,15 @@
 import json
 import os
 import sys
-from openai import OpenAI
-
 def embed_data():
-    input_file = "arham_rag_ready_chunks.json"
-    output_file = "arham_with_embeddings.json"
+    input_file = "data/processed data/arham_rag_ready_chunks.json"
+    output_file = "data/embedding data/arham_with_embeddings.json"
     
-    # Check for OpenRouter API Key
-    api_key = os.environ.get("OPENROUTER_API_KEY")
-    if not api_key:
-        print("Error: OPENROUTER_API_KEY environment variable is not set.")
-        print("Please export your API key first:")
-        print('  export OPENROUTER_API_KEY="sk-or-..."')
-        sys.exit(1)
-        
-    # Configure OpenAI Client for OpenRouter
-    client = OpenAI(
-        base_url="https://openrouter.ai/api/v1",
-        api_key=api_key
-    )
+    model_name = "nomic-embed-text"
+    
+    # Remove OpenRouter check
+    # Check if Ollama is running (optional check, or just try-except request)
+    print(f"Using local Ollama model: {model_name}...")
     
     print(f"Loading data from {input_file}...")
     try:
@@ -29,36 +19,42 @@ def embed_data():
         print(f"Error: {input_file} not found.")
         return
 
-    total_chunks = len(data)
-    # Using text-embedding-3-small (OpenRouter will proxy this to OpenAI)
-    # You can change this to other models supported by OpenRouter if needed
-    model_name = "text-embedding-3-small" 
-    
-    print(f"Generating embeddings for {total_chunks} chunks using '{model_name}' via OpenRouter...")
-    
-    BATCH_SIZE = 100
+    BATCH_SIZE = 10
     embedded_data = []
     
+    total_chunks = len(data)
+    print(f"Generating embeddings for {total_chunks} chunks...")
+
+    import requests
+
+    def get_ollama_embedding(text, model="nomic-embed-text"):
+        url = "http://localhost:11434/api/embeddings"
+        payload = {
+            "model": model,
+            "prompt": text
+        }
+        try:
+            response = requests.post(url, json=payload)
+            response.raise_for_status()
+            return response.json()["embedding"]
+        except Exception as e:
+            print(f"Error calling Ollama: {e}")
+            raise
+
     for i in range(0, total_chunks, BATCH_SIZE):
         batch = data[i:i + BATCH_SIZE]
-        texts = [item['text'] for item in batch]
         
         print(f"  Processing batch {i} to {min(i + BATCH_SIZE, total_chunks)}...")
         
         try:
-            response = client.embeddings.create(
-                input=texts,
-                model=model_name
-            )
-            
-            for j, embedding_obj in enumerate(response.data):
-                item = batch[j]
-                item['embedding'] = embedding_obj.embedding
+            for item in batch:
+                embedding = get_ollama_embedding(item['text'], model=model_name)
+                item['embedding'] = embedding
                 embedded_data.append(item)
                 
         except Exception as e:
             print(f"Error generating embedding for batch starting at {i}: {e}")
-            print("Check if your OpenRouter model supports embeddings or if you have credits.")
+            print("Ensure Ollama is running and you have pulled 'nomic-embed-text'")
             sys.exit(1)
 
     print(f"Embedding complete. {len(embedded_data)} items processed.")

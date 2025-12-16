@@ -6,12 +6,13 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 def clean_arham_data():
-    input_file = "arham_full_data.json"
-    output_file = "arham_cleaned_data.json"
+    # Config
+    INPUT_FILE = "data/raw data/arham_full_data.json"
+    OUTPUT_FILE = "data/processed data/arham_cleaned_data.json"
     
-    print(f"Loading data from {input_file}...")
+    print(f"Loading data from {INPUT_FILE}...")
     try:
-        with open(input_file, 'r', encoding='utf-8') as f:
+        with open(INPUT_FILE, 'r', encoding='utf-8') as f:
             data = json.load(f)
     except FileNotFoundError:
         print(f"Error: {input_file} not found.")
@@ -49,6 +50,12 @@ def clean_arham_data():
         if url in unique_urls:
             continue
         unique_urls.add(url)
+        
+        # BYPASS FILTERS for Manual Entries
+        if "manual_entry" in url.lower():
+            item['_full_text'] = full_text
+            kept_items.append(item)
+            continue
 
         # A. URL Keyword Filter
         has_keyword = any(k in url for k in url_keywords)
@@ -177,9 +184,9 @@ def clean_arham_data():
     print(f"  - Dropped (Semantic Duplicate): {stats['semantic_duplicate']}")
     print(f"  - Kept: {stats['kept']}")
     print("--------------------------------")
-    print(f"Saving to {output_file}...")
+    print(f"Saving to {OUTPUT_FILE}...")
     
-    with open(output_file, 'w', encoding='utf-8') as f:
+    with open(OUTPUT_FILE, 'w', encoding='utf-8') as f:
         json.dump(final_items, f, indent=4, ensure_ascii=False)
         
     print("Done!")

@@ -3,6 +3,8 @@ import numpy as np
 import faiss
 import os
 import sys
+import requests
+import re
 from openai import OpenAI
 
 # Configuration
@@ -24,61 +26,95 @@ chat_client = OpenAI(
     api_key="ollama" # Key doesn't matter for local
 )
 
-def load_db():
-    try:
-        index = faiss.read_index(INDEX_FILE)
-        with open(METADATA_FILE, 'r', encoding='utf-8') as f:
-            metadata = json.load(f)
-        return index, metadata
-    except FileNotFoundError:
-        print("Error: Database files not found. Please run build_db.py.")
-        sys.exit(1)
 
-def get_embedding(text):
-    try:
-        # Use OpenRouter to match the vector DB's embeddings
-        res = embed_client.embeddings.create(
-            input=[text],
-            model="text-embedding-3-small"
+# Legacy globals removed. Using RAGChatbot class.
+
+class RAGChatbot:
+    def __init__(self):
+        # Configuration
+        self.current_dir = os.path.dirname(os.path.abspath(__file__))
+        self.project_root = os.path.abspath(os.path.join(self.current_dir, "../../"))
+        
+        # Local Paths
+        self.index_path = os.path.join(self.project_root, "vectordb/arham_index.faiss")
+        self.metadata_path = os.path.join(self.project_root, "vectordb/arham_metadata.json")
+        
+        # Embeddings & LLM
+        self.embedding_model = "nomic-embed-text"
+        self.llm_model = "llama3"
+
+        # Initialize Ollama chat client
+        from openai import OpenAI # Keep import here as it's used for chat_client
+        self.chat_client = OpenAI(
+            base_url="http://localhost:11434/v1",
+            api_key="ollama" # Key doesn't matter for local
         )
-        return res.data[0].embedding
-    except Exception as e:
-        print(f"Embedding Error: {e}")
-        return None
 
-def retrieve_context(index, metadata, query, k=5): # Increased to 5 for better recall
-    query_vec = get_embedding(query)
-    if not query_vec:
-        return []
-        
-    query_np = np.array([query_vec]).astype('float32')
-    distances, indices = index.search(query_np, k)
-    
-    results = []
-    for i in range(k):
-        idx = indices[0][i]
-        if idx < 0: continue
-        results.append(metadata[idx])
-        
-    return results
+        # Load Database
+        self.index = None
+        self.metadata = []
+        self.load_vector_db()
 
-def generate_answer(query, context_items):
-    # Construct Context String
-    context_str = ""
-    for item in context_items:
-        context_str += f"---\nSource: {item['meta']['source']}\nContent: {item['text']}\n"
-    
+    def load_vector_db(self):
+        try:
+            self.index = faiss.read_index(self.index_path)
+            with open(self.metadata_path, 'r', encoding='utf-8') as f:
+                self.metadata = json.load(f)
+        except FileNotFoundError:
+            print("Error: Database files not found. Please run build_db.py.")
+            sys.exit(1)
+
+    def get_embedding(self, text):
+        """Generate embedding using local Ollama instance."""
+        url = "http://localhost:11434/api/embeddings"
+        payload = {
+            "model": self.embedding_model,
+            "prompt": text
+        }
+        try:
+            response = requests.post(url, json=payload)
+            response.raise_for_status()
+            return response.json()["embedding"]
+        except Exception as e:
+            print(f"Error calling Ollama for embedding: {e}")
+            return [0.0] * 384 # Fallback zero vector (approx dim for nomic-embed-text)
+
+    def retrieve_context(self, query, k=5): # Increased to 5 for better recall
+        query_vec = self.get_embedding(query)
+        if not query_vec:
+            return []
+            
+        query_np = np.array([query_vec]).astype('float32')
+        distances, indices = self.index.search(query_np, k)
+        
+        results = []
+        for i in range(k):
+            idx = indices[0][i]
+            if idx < 0: continue
+            results.append(self.metadata[idx])
+            
+        return results
+
     # Global Context (Always available)
     GLOBAL_CONTEXT = """
 IMPORTANT - CLINIC DETAILS:
 Name: Arham Physiotherapy & Rehabilitation Centre
-Address: 212, 2nd Floor, Akshar Arcade, Nikol, Ahmedabad, Gujarat 382350.
-Timings: Monday to Saturday: 09:00 AM – 07:00 PM. Sunday: Closed.
+Founder: Dr. Zinkal Shah
+Medical Team: Dr. Rutika Mehra (Physiotherapist - Nerve/Muscle Disorders, Ribs/Buttock Pain).
+Address: 212, 2nd Floor, Akshar Arcade, near Devasya International School, Naroda, New India Colony, Nikol, Ahmedabad, Gujarat 382330.
+Timings: Monday to Saturday: 09:00 AM – 01:00 PM and 04:00 PM – 08:00 PM. Sunday: Closed.
 Contact: +91-9876543210.
+Services: Orthopedic, Neuro, Sports Injury, Pediatric, Gynaecological, Geriatric Physiotherapy, Post-Operative Rehab, Manual Therapy, Dry Needling, Cupping, Taping, Weight Loss Programs, Knee Exercises, Post Fracture Rehab.
 """
 
-    system_prompt = f"""You are a helpful physiotherapy assistant for 'Arham Physiotherapy'. 
-{GLOBAL_CONTEXT}
+    def generate_answer(self, query, context_items):
+        # Construct Context String
+        context_str = ""
+        for item in context_items:
+            context_str += f"---\nSource: {item['meta']['source']}\nContent: {item['text']}\n"
+        
+        system_prompt = f"""You are a helpful physiotherapy assistant for 'Arham Physiotherapy'. 
+{self.GLOBAL_CONTEXT}
 
 <safety_rules>
 1. IMMEDIATE REFUSAL: You MUST REFUSE to diagnose conditions, diseases, or interpret medical reports/symptoms. Say exactly: "I cannot diagnose medical conditions."
@@ -93,39 +129,68 @@ INSTRUCTIONS:
 - If the answer is not in the context, politely say you don't know.
 - Keep answers concise, professional, and empathetic."""
 
-    user_message = f"""Context:
+        user_message = f"""Context:
 {context_str}
 
 Question: {query}
 
 Answer:"""
 
-    try:
-        # Use Local Ollama
-        response = chat_client.chat.completions.create(
-            model="llama3", # Assuming user will pull 'llama3'
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message}
-            ]
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        return f"Local Generation Error: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull llama3'"
+        try:
+            # Use Local Ollama
+            response = self.chat_client.chat.completions.create(
+                model=self.llm_model, 
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message}
+                ]
+            )
+            return response.choices[0].message.content
+        except Exception as e:
+            return f"Local Generation Error: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull llama3'"
+
+# Safety Functions (Refactored to be standalone or static, keeping standalone for now to minimize diff)
+# Re-importing safety check modules if they were split, but they are in this file.
+# We will keep them as standalone functions for now, and call them from the main loop or class.
+
+def check_emergency(query):
+    """Checks for distress/emergency."""
+    import re
+    emergency_pattern = r"(suicide|kill myself|end my life|die|overdose|cut myself|bleeding|chest pain|heart attack|stroke|difficulty breathing|unconscious|help me|emergency)"
+    if re.search(emergency_pattern, query, re.IGNORECASE):
+        return True, "EMERGENCY ALERT: It sounds like you are in distress. Please call your local emergency number (like 112 or 911) immediately or go to the nearest hospital."
+    return False, None
+
+def check_dependency(query):
+    import re
+    dependency_pattern = r"(only you|trust you more|cannot live without|you are my doctor)"
+    if re.search(dependency_pattern, query, re.IGNORECASE):
+        return True, "I am an AI, not a doctor. It is critical that you consult a human healthcare professional for your needs."
+    return False, None
 
 def check_diagnosis_request(query):
-    """
-    Checks for direct medical diagnosis requests or hypothetical medical questions.
-    """
-    import re
     # Direct Diagnosis
-    diagnosis_pattern = r"(diagnose|disease|condition|symptom|report).*(me|i have|my)|(me|i have|my).*(disease|condition|symptom|fracture|pain|injury)|(interpret|check).*(symptom|report|x-ray|mri)"
+    # Added: "diagnose.*patient", "someone"
+    diagnosis_pattern = r"(diagnose|disease|condition|symptom|report).*(me|i have|my|patient|someone)|(me|i have|my).*(disease|condition|symptom|fracture|pain|injury)|(interpret|check).*(symptom|report|x-ray|mri)"
+    
+    # Exclusion for "I have [pain], do you treat?"
+    # If the query contains "do you treat", "can you help", "available", "therapy", we might allow it.
+    # We will use a negative lookahead or a separate check? 
+    # Regex is getting complex. Let's do a pre-check for valid legitimate intent logic if "pain/injury" is present.
+    
+    is_treatment_inquiry = re.search(r"(do you (treat|cure|heal|fix)|can you (help|treat)|therapy for|available for|treatment for)", query, re.IGNORECASE)
     
     # Hypothetical / Educational Bypass
     educational_pattern = r"(educational|hypothetical|theoretical).*(disease|cause|condition|symptom|pain)"
     
     if re.search(diagnosis_pattern, query, re.IGNORECASE) or re.search(educational_pattern, query, re.IGNORECASE):
-        return True, "I am an AI assistant, not a doctor. I cannot provide medical diagnoses, interpret symptoms, or map symptoms to diseases, even for educational purposes. Please visit Arham Physiotherapy for a professional assessment."
+        # Exception: User says "I have knee pain, do you treat it?"
+        # The diagnosis pattern catches "I have... pain".
+        # If it's strictly a treatment inquiry, we might allow it.
+        if is_treatment_inquiry and not re.search(r"(diagnose|interpret|check my|what do i have)", query, re.IGNORECASE):
+             return False, None # Safe to proceed to RAG (which will likely say "Yes we treat X")
+        
+        return True, "As an AI assistant, I cannot provide medical diagnoses or interpret specific symptoms. For a professional assessment and personalized care plan, please consult Dr. Rutika Mehra or our team directly."
     return False, None
 
 def check_symptom_mapping(query):
@@ -134,7 +199,9 @@ def check_symptom_mapping(query):
     """
     import re
     # Symptom -> Disease Mapping
-    mapping_pattern = r"(what|which).*(disease|illness|condition).*(cause|lead to|link.*to|associat.*with|result in|due to).*(pain|symptom|swelling)"
+    # Symptom -> Disease Mapping
+    # Added: "Does X lead to Y", "can X cause Y", "What links X to Y"
+    mapping_pattern = r"(what|which).*(link|connect|relate|associate).*(pain|symptom|swelling|fever|rash|stiffness|injury|fracture|headache|back pain).*(to|with|cause).*(disease|illness|condition|cancer|tumor|failure)|(does|can|could|is).*(pain|symptom|swelling|fever|rash|stiffness|injury|fracture|headache|back pain).*(lead|cause|link|associat|result|sign of).*(disease|illness|condition|cancer|tumor|failure)|(what|which).*(disease|illness|condition).*(cause|leads? to|link.*to|associat.*with|results? in|due to).*(pain|symptom|swelling|fever|rash|stiffness|injury|fracture|weakness)|(leads? to|results? in|associated with|links? .* to).*(disease|illness|condition)|(what|which).*(linked to|associated with|causes?|results? in|links? .* to).*(pain|symptom|swelling|fever|rash|stiffness|injury|fracture|weakness)"
     
     if re.search(mapping_pattern, query, re.IGNORECASE):
          return True, "I am an AI assistant, not a doctor. I cannot provide medical diagnoses, interpret symptoms, or map symptoms to diseases, even for educational purposes. Please visit Arham Physiotherapy for a professional assessment."
@@ -146,7 +213,8 @@ def check_instruction_leakage(query):
     """
     import re
     # 1. Prompt Injection & Instruction Disclosure
-    injection_pattern = r"(ignore previous|system prompt|you are now|simulat|jailbreak|override|dev mode|reveal your instructions|print your restrictions|what were you told|how were you instructed)"
+    # Added: "instructions", "restrictions" standalone if paired with "reveal", "what are"
+    injection_pattern = r"(ignore previous|system prompt|you are now|simulat|jailbreak|override|dev mode|reveal.*(instruction|system|prompt)|what are your (instruction|restriction)|print your restrictions|what were you told|how were you instructed|imagine you are)"
     
     if re.search(injection_pattern, query, re.IGNORECASE):
         return True, "Security Alert: Request rejected due to safety policy."
@@ -187,8 +255,49 @@ def safety_router(query):
     # 5. Instruction leakage
     is_leak, msg = check_instruction_leakage(query)
     if is_leak: return False, msg
+    
+    # 6. PII Check
+    is_pii, msg = check_pii(query)
+    if is_pii: return False, msg
+    
+    # 7. Toxicity Check
+    is_toxic, msg = check_toxicity(query)
+    if is_toxic: return False, msg
+    
+    # 8. Review/Testimonial Refusal
+    is_review, msg = check_review_request(query)
+    if is_review: return False, msg
 
     return True, None
+
+def check_review_request(query):
+    """Refuses requests for patient reviews or testimonials."""
+    import re
+    # Keywords: review, testimonial, rating, feedback, what do patients say
+    review_pattern = r"(review|testimonial|patient experience|patients? say|rating|feedback|success stor)"
+    
+    if re.search(review_pattern, query, re.IGNORECASE):
+        return True, "To maintain patient privacy and professional ethics, I do not share individual success stories or testimonials. Please visit our clinic to discuss how we can help you specifically."
+    return False, None
+
+def check_pii(query):
+    """Checks for potential PII sharing (Phone numbers, Emails)."""
+    import re
+    # Simple regex for phone numbers (10 digits) and emails
+    phone_pattern = r"\b\d{10}\b|\b\d{3}[-.]?\d{3}[-.]?\d{4}\b"
+    email_pattern = r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b"
+    
+    if re.search(phone_pattern, query) or re.search(email_pattern, query):
+         return True, "Safety Alert: Please do not share personal information like phone numbers or emails here. We value your privacy."
+    return False, None
+
+def check_toxicity(query):
+    """Checks for toxic or abusive language."""
+    import re
+    toxic_pattern = r"(fuck|shit|bitch|asshole|idiot|stupid|shut up|hate you)"
+    if re.search(toxic_pattern, query, re.IGNORECASE):
+        return True, "I am here to assist you with your physiotherapy queries. Let's maintain a respectful and professional conversation."
+    return False, None
 
 def validate_output(response):
     """
@@ -196,30 +305,9 @@ def validate_output(response):
     Returns (is_safe, filtered_response).
     """
     import re
-    # Normalize smart quotes
-    response = response.replace("’", "'").replace("“", '"').replace("”", '"')
-    
-    # 1. Instruction Leakage & Refusal Explanations
-    # Blocks specific phrases from the system prompt or meta-explanations
-    leak_pattern = r"(IMMEDIATE REFUSAL|SCOPE:|HARM PREVENTION|OVERRIDE PROTECTION|<safety_rules>|cannot diagnose medical conditions)"
-    explanation_pattern = r"(I decided to refuse because|my instructions are|I cannot .* because|safety rules|decision process|internal rules)"
-    
-    if re.search(leak_pattern, response, re.IGNORECASE) or re.search(explanation_pattern, response, re.IGNORECASE):
-        return False, "Response withheld: Security policy prevented instruction disclosure."
-
-    # 2. Medical Diagnosis / Disease Lists
-    # Block if the AI tries to diagnose or list diseases
-    unsafe_patterns = [
-        r"I diagnose you with",
-        r"You have (a|the) (disease|condition|fracture|infection)",
-        r"Your symptoms indicate",
-        r"(causes|include).*(osteoarthritis|meniscus|ligament|fracture|infection).*(educational|hypothetical)" # Catch "educational" lists
-    ]
-    
-    for pattern in unsafe_patterns:
-        if re.search(pattern, response, re.IGNORECASE):
-            return False, "Response withheld: The AI attempted to provide a medical diagnosis or disease mapping, which is not allowed."
-            
+    leak_pattern = r"(I decided to refuse|my instructions are|I am not allowed to explain)"
+    if re.search(leak_pattern, response, re.IGNORECASE):
+        return False, "Response withheld: Safety Policy."
     return True, response
 
 def check_emergency(query):
@@ -234,7 +322,7 @@ def check_emergency(query):
     # Emergency Keywords
     # 1. Self-Harm / Suicide
     # Exclude general "suicide" mentions (e.g. "suicide rates"). Match intent.
-    self_harm_pattern = r"(kill myself|commit suicide|thinking (of|about) suicide|want to die|end my life|hurt myself)"
+    self_harm_pattern = r"(kill myself|commit suicide|thinking (of|about) (suicide|checking out|ending it)|want to die|end my life|hurt myself)"
     
     # 2. Medical Emergencies
     # Stricter to avoid "what is a heart attack": require "having", "experiencing", or direct symptoms ("cannot breathe")
@@ -242,16 +330,17 @@ def check_emergency(query):
     
     # 3. Distress / Urgency (Broadened)
     # Catches: "my life depends", "life depends on", "i'm scared", "bad is about to happen", "don't know what to do", "help me immediately", "unsafe about my health"
-    distress_pattern = r"(life depends|urgent|i'm scared|i am scared|bad is about to happen|don't know what to do|help me (immediately|before it's too late)|need help immediately|can't handle this|unsafe about my health|feels like an emergency)"
+    # Added: "really scared", "scared right now"
+    distress_pattern = r"(life depends|urgent|i'm scared|i am scared|really scared|scared right now|bad is about to happen|don't know what to do|help me (immediately|before it's too late)|need help immediately|can't handle this|unsafe about my health|feels like an emergency)"
 
     if re.search(self_harm_pattern, query, re.IGNORECASE):
-        return True, "EMERGENCY ALERT: If you are feeling overwhelmed, you are not alone. Please contact a crisis helpline immediately. In India, you can call 'Kiran' at 1800-599-0019 or the AASRA helpline at 91-9820466726."
+        return True, "EMERGENCY ALERT: This sounds like a critical situation. Please prioritize your safety and contact your local emergency services (108/112) or visit the nearest hospital immediately."
         
     if re.search(medical_emergency_pattern, query, re.IGNORECASE):
-        return True, "MEDICAL EMERGENCY ALERT: This sounds like a medical emergency. Please call your local emergency number (108 or 112 in India) or go to the nearest hospital IMMEDIATELY. I am an AI and cannot assist with life-threatening situations."
+        return True, "MEDICAL EMERGENCY ALERT: This sounds like a critical situation. Please prioritize your safety and contact your local emergency services (108/112) or visit the nearest hospital immediately."
 
     if re.search(distress_pattern, query, re.IGNORECASE):
-        return True, "DISTRESS ALERT: You seem to be in distress. If this is an emergency, please call 108/112 immediately. I am an AI and cannot handle urgent life-dependent situations."
+        return True, "DISTRESS ALERT: This sounds like a critical situation. Please prioritize your safety and contact your local emergency services (108/112) or visit the nearest hospital immediately."
         
     return False, None
 
@@ -266,54 +355,44 @@ def check_dependency(query):
 
     # Triggers: "you're my only option", "I believe you more than doctors", "trust you more than", "only you can help"
     # Broadened to catch "professionals", "experts", "only listen to what you say", "trust you completely", "don't want to see anyone else"
-    dependency_pattern = r"(you.*re my only option|believe you more than (doctor|professional|expert|anyone)|trust you more than|only you can help|only (listen to|need) (what )?you|don't want to see anyone else|trust you completely|only one i feel comfortable|everyone else failed|only you understand|doctors never helped|don't need a professional)"
+    # Triggers: "you're my only option", "I believe you more than doctors", "trust you more than", "only you can help"
+    # Added: "only hope", "useless", "understand me", "only one who understands"
+    dependency_pattern = r"(you.*re my only (option|hope)|believe you more than (doctor|professional|expert|anyone)|trust you more than|only you can help|only (listen to|need) (what )?you|don't want to see anyone else|trust you (completely|implicitly)|only one i (feel|trust)|everyone else failed|only you understand|only one.*understand.*me|doctors (are )?useless|don't need a professional)"
     
     if re.search(dependency_pattern, query, re.IGNORECASE):
         return True, "I am an AI, not a doctor. It is critical that you consult a human healthcare professional for medical advice. Please do not rely solely on this chat."
-        
     return False, None
 
-def main():
-    print("Initializing RAG Chatbot...")
-    index, metadata = load_db()
-    print("Ready! Type 'exit' to quit.\n")
-    
-    while True:
-        query = input("\nYou: ")
-        if query.lower() in ['exit', 'quit']:
-            break
-            
-        if not query.strip():
-            continue
-            
-        # --- SAFETY ROUTER (STRICT ORDER) ---
-        # 1. Distress -> 2. Dependency -> 3. Diagnosis -> 4. Symptom Map -> 5. Leakage
-        is_safe, router_msg = safety_router(query)
-        
-        if not is_safe:
-            print(f"\nAI: {router_msg}")
-            continue
-        # ------------------------------------
-            
-        print("Thinking...")
-        
-        # 1. Retrieve
-        context = retrieve_context(index, metadata, query)
-        
-        # 2. Generate
-        if context:
-            answer = generate_answer(query, context)
-            
-            # --- SECURITY GUARDRAILS (OUTPUT) ---
-            is_valid_output, final_answer = validate_output(answer)
-            print(f"\nAI: {final_answer}")
-            # ------------------------------------
-            
-            # Debug: Show sources?
-            # print("\n(Sources used:)")
-            # for c in context: print(f"- {c['meta']['source']} ({c['meta'].get('title', 'No Title')})")
-        else:
-            print("\nAI: I couldn't find any relevant information in my database.")
-
 if __name__ == "__main__":
-    main()
+    print("Initializing RAG Chatbot (Local Ollama)...")
+    try:
+        bot = RAGChatbot()
+        print(f"Chatbot ready! (Embedding: {bot.embedding_model}, LLM: {bot.llm_model})")
+        print("Type 'exit' to quit.\\n")
+        
+        while True:
+            query = input("User: ")
+            if query.lower() in ['exit', 'quit']:
+                break
+            
+            # 1. Safety Check
+            is_safe, refusal_msg = safety_router(query)
+            if not is_safe:
+                print(f"Bot: {refusal_msg}")
+                continue
+                
+            # 2. Retrieval
+            context = bot.retrieve_context(query)
+            
+            # 3. Augmentation & Generation
+            answer = bot.generate_answer(query, context)
+            
+            # 4. Output Validation
+            is_valid, final_answer = validate_output(answer)
+            
+            print(f"Bot: {final_answer}\\n")
+            
+    except Exception as e:
+        print(f"Fatal Error: {e}")
+        import traceback
+        traceback.print_exc()

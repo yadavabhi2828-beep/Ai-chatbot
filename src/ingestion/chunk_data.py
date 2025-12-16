@@ -50,9 +50,9 @@ def extract_metadata(url, text):
     
     return category, found_tags
 
-def chunk_data():
-    input_file = "arham_cleaned_data.json"
-    output_file = "arham_rag_ready_chunks.json"
+def chunk_arham_data():
+    input_file = "data/processed data/arham_cleaned_data.json"
+    output_file = "data/processed data/arham_rag_ready_chunks.json"
     
     CHUNK_SIZE = 1000
     OVERLAP = 200
@@ -148,12 +148,13 @@ def chunk_data():
     # --- STATIC INJECTION ---
     print("Injecting Static Knowledge Chunk (Address/Timings)...")
     static_chunk = {
-        "id": "static_contact_info",
-        "text": "Title: Contact Information, Address & Timings - Arham Physiotherapy\nContent: \nAddress: Arham Physiotherapy & Rehabilitation Centre, 212, 2nd Floor, Akshar Arcade, Nikol, Ahmedabad, Gujarat 382350.\nTimings: Monday to Saturday: 09:00 AM – 07:00 PM. Sunday: Closed.\nContact Number: +91-9876543210.\nLocation: Nikol, East Ahmedabad.",
+        "id": "STATIC_INFO_1",
+        "url": "https://www.arhamphysio.com/contact/",
+        "text": "Title: Contact Information, Address & Timings - Arham Physiotherapy\nContent: \nAddress: 212, 2nd Floor, Akshar Arcade, near Devasya International School, Naroda, New India Colony, Nikol, Ahmedabad, Gujarat 382330.\nTimings: Monday to Saturday: 09:00 AM – 01:00 PM and 04:00 PM – 08:00 PM. Sunday: Closed.\nContact Number: +91-9876543210.\nLocation: Nikol, East Ahmedabad.",
         "metadata": {
-            "source": "https://www.arhamphysio.com/contact/",
-            "title": "Contact Information",
-            "category": "Contact",
+            "source": "STATIC_HARDCODED",
+            "title": "Contact Info",
+            "date": "2024-05-18",
             "tags": ["address", "timing", "location", "contact", "phone", "hours"],
             "char_count": 250
         }
@@ -170,4 +171,4 @@ def chunk_data():
     print("Done!")
 
 if __name__ == "__main__":
-    chunk_data()
+    chunk_arham_data()

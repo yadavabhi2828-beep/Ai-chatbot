@@ -3,9 +3,9 @@ import numpy as np
 import faiss
 
 def build_db():
-    input_file = "arham_with_embeddings.json"
-    index_file = "arham_index.faiss"
-    metadata_file = "arham_metadata.json"
+    input_file = "data/embedding data/arham_with_embeddings.json"
+    index_file = "vectordb/arham_index.faiss"
+    metadata_file = "vectordb/arham_metadata.json"
     
     print(f"Loading embeddings from {input_file}...")
     try:
