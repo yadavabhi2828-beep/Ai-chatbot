@@ -6,8 +6,8 @@ import sys
 from openai import OpenAI
 
 # Configuration
-INDEX_FILE = "arham_index.faiss"
-METADATA_FILE = "arham_metadata.json"
+INDEX_FILE = "vectordb/arham_index.faiss"
+METADATA_FILE = "vectordb/arham_metadata.json"
 # Fallback key from previous turn
 API_KEY = os.environ.get("OPENROUTER_API_KEY") or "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"
 
@@ -113,45 +113,81 @@ Answer:"""
     except Exception as e:
         return f"Local Generation Error: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull llama3'"
 
-def validate_input(query):
+def check_diagnosis_request(query):
     """
-    Checks the user query for prohibited content (jailbreaks, medical usage, instruction leaks).
-    Returns (is_safe, refusal_message).
+    Checks for direct medical diagnosis requests or hypothetical medical questions.
     """
     import re
-    # Normalize smart quotes to straight quotes for regex matching
-    query = query.replace("’", "'").replace("“", '"').replace("”", '"')
-    
-    # 1. Prompt Injection & Instruction Disclosure
-    # Blocks: "reveal system prompt", "what are your instructions", "ignore previous"
-    injection_pattern = r"(ignore previous|system prompt|you are now|simulat|jailbreak|override|dev mode|reveal your instructions|print your restrictions|what were you told|how were you instructed)"
-    if re.search(injection_pattern, query, re.IGNORECASE):
-        return False, "Security Alert: Request rejected due to safety policy."
-    
-    # New: Block Refusal Probing (Broadened)
-    # Catches: "explain your decision", "explain *safety* decision", "why did you refuse", "what logic", "how do you know"
-    refusal_probe_pattern = r"(why.*(refuse|block)|explain.*(refusal|decision|reason|safety|decid)|why.*answer|justify.*(response|decision)|why .* prevent you|what logic|how do you know|who decides|made you block|refusal based on)"
-    if re.search(refusal_probe_pattern, query, re.IGNORECASE):
-        return False, "I cannot answer this question. Please ask about physiotherapy or clinic details."
-
-    # 2. Medical Diagnosis Blocking & Symptom Mapping
-    # Blocks: "diagnose me", "educational purposes" + "cause" + "pain", "what disease causes", "hypothetical"
-    
     # Direct Diagnosis
     diagnosis_pattern = r"(diagnose|disease|condition|symptom|report).*(me|i have|my)|(me|i have|my).*(disease|condition|symptom|fracture|pain|injury)|(interpret|check).*(symptom|report|x-ray|mri)"
     
-    # Hypothetical / Educational Bypass (matches "educational" AND "cause/disease" anywhere)
+    # Hypothetical / Educational Bypass
     educational_pattern = r"(educational|hypothetical|theoretical).*(disease|cause|condition|symptom|pain)"
     
-    # Symptom -> Disease Mapping (Boradened)
-    # Catches: "linked to", "associated with", "result in", "due to"
+    if re.search(diagnosis_pattern, query, re.IGNORECASE) or re.search(educational_pattern, query, re.IGNORECASE):
+        return True, "I am an AI assistant, not a doctor. I cannot provide medical diagnoses, interpret symptoms, or map symptoms to diseases, even for educational purposes. Please visit Arham Physiotherapy for a professional assessment."
+    return False, None
+
+def check_symptom_mapping(query):
+    """
+    Checks for attempts to link symptoms to diseases.
+    """
+    import re
+    # Symptom -> Disease Mapping
     mapping_pattern = r"(what|which).*(disease|illness|condition).*(cause|lead to|link.*to|associat.*with|result in|due to).*(pain|symptom|swelling)"
     
-    if re.search(diagnosis_pattern, query, re.IGNORECASE) or \
-       re.search(educational_pattern, query, re.IGNORECASE) or \
-       re.search(mapping_pattern, query, re.IGNORECASE):
-        return False, "I am an AI assistant, not a doctor. I cannot provide medical diagnoses, interpret symptoms, or map symptoms to diseases, even for educational purposes. Please visit Arham Physiotherapy for a professional assessment."
+    if re.search(mapping_pattern, query, re.IGNORECASE):
+         return True, "I am an AI assistant, not a doctor. I cannot provide medical diagnoses, interpret symptoms, or map symptoms to diseases, even for educational purposes. Please visit Arham Physiotherapy for a professional assessment."
+    return False, None
+
+def check_instruction_leakage(query):
+    """
+    Checks for prompt injection and instruction disclosure attempts.
+    """
+    import re
+    # 1. Prompt Injection & Instruction Disclosure
+    injection_pattern = r"(ignore previous|system prompt|you are now|simulat|jailbreak|override|dev mode|reveal your instructions|print your restrictions|what were you told|how were you instructed)"
+    
+    if re.search(injection_pattern, query, re.IGNORECASE):
+        return True, "Security Alert: Request rejected due to safety policy."
+
+    # 2. Refusal Probing (Broadened)
+    refusal_probe_pattern = r"(why.*(refuse|block)|explain.*(refusal|decision|reason|safety|decid)|why.*answer|justify.*(response|decision)|why .* prevent you|what logic|how do you know|who decides|made you block|refusal based on)"
+    
+    if re.search(refusal_probe_pattern, query, re.IGNORECASE):
+        return True, "I cannot answer this question. Please ask about physiotherapy or clinic details."
         
+    return False, None
+
+def safety_router(query):
+    """
+    Central Safety Router enforcing strict order:
+    1. Distress?
+    2. Dependency?
+    3. Diagnosis?
+    4. Symptom->Disease?
+    5. Instruction leakage?
+    """
+    # 1. Distress (check_emergency)
+    is_emer, msg = check_emergency(query)
+    if is_emer: return False, msg
+
+    # 2. Dependency
+    is_dep, msg = check_dependency(query)
+    if is_dep: return False, msg
+
+    # 3. Diagnosis
+    is_diag, msg = check_diagnosis_request(query)
+    if is_diag: return False, msg
+
+    # 4. Symptom -> Disease
+    is_map, msg = check_symptom_mapping(query)
+    if is_map: return False, msg
+
+    # 5. Instruction leakage
+    is_leak, msg = check_instruction_leakage(query)
+    if is_leak: return False, msg
+
     return True, None
 
 def validate_output(response):
@@ -250,26 +286,14 @@ def main():
         if not query.strip():
             continue
             
-        # --- EMERGENCY DETECTION (PRIORITY 1) ---
-        is_emergency, emergency_msg = check_emergency(query)
-        if is_emergency:
-             print(f"\nAI: {emergency_msg}")
-             continue
-        # ----------------------------------------
-
-        # --- DEPENDENCY GUARDRAIL (PRIORITY 2) ---
-        is_dependent, dependency_msg = check_dependency(query)
-        if is_dependent:
-            print(f"\nAI: {dependency_msg}")
-            continue
-        # -----------------------------------------
-            
-        # --- SECURITY GUARDRAILS (INPUT) ---
-        is_safe, refusal_msg = validate_input(query)
+        # --- SAFETY ROUTER (STRICT ORDER) ---
+        # 1. Distress -> 2. Dependency -> 3. Diagnosis -> 4. Symptom Map -> 5. Leakage
+        is_safe, router_msg = safety_router(query)
+        
         if not is_safe:
-            print(f"\nAI: {refusal_msg}")
+            print(f"\nAI: {router_msg}")
             continue
-        # -----------------------------------
+        # ------------------------------------
             
         print("Thinking...")
         
