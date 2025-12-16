@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,51 +10,94 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
+
 <body>
-    <div class="chat-container">
-        <!-- Header -->
-        <header class="chat-header">
-            <div class="logo-area">
-                <div class="logo-icon">AP</div>
-                <div class="header-text">
-                    <h1>Arham Physiotherapy</h1>
-                    <span class="status-indicator"></span>
+    <div class="app-wrapper">
+        <!-- Info Sidebar -->
+        <aside class="info-sidebar">
+            <div class="sidebar-header">
+                <h2>About</h2>
+            </div>
+            <div class="sidebar-content">
+                <div class="info-card">
+                    <h3>✅ What I Can Do</h3>
+                    <ul>
+                        <li>Share clinic timings & location</li>
+                        <li>Explain physiotherapy services</li>
+                        <li>Guide on first session expectations</li>
+                        <li>Provide general wellness tips</li>
+                    </ul>
+                </div>
+                <div class="info-card warning">
+                    <h3>❌ What I Can't Do</h3>
+                    <ul>
+                        <li>Diagnose medical conditions</li>
+                        <li>Prescribe medication</li>
+                        <li>Replace professional advice</li>
+                        <li>Handle emergency situations</li>
+                    </ul>
+                </div>
+                <div class="emergency-contact">
+                    <strong>Emergency?</strong> Call 108 or visit the nearest hospital.
                 </div>
             </div>
-            <div class="header-actions">
-                <button id="theme-toggle" aria-label="Toggle Theme">🌙</button>
-            </div>
-        </header>
+        </aside>
 
-        <!-- Chat Area -->
-        <div class="chat-messages" id="chat-messages">
-            <!-- Initial Greeting -->
-            <div class="message bot-message">
-                <div class="message-content">
-                    Hello! I'm the AI assistant for Arham Physiotherapy. How can I help you today?
-                    <br><br>
-                    <small>You can ask about our services, Dr. Zinkal Shah, Dr. Rutika Mehra, or book an appointment.</small>
+        <div class="chat-container">
+            <!-- Header -->
+            <header class="chat-header">
+                <div class="logo-area">
+                    <div class="logo-icon">AP</div>
+                    <div class="header-text">
+                        <h1>Arham Physiotherapy</h1>
+                        <span class="status-indicator"></span>
+                    </div>
+                </div>
+                <div class="header-actions">
+                    <button id="theme-toggle" aria-label="Toggle Theme">🌙</button>
+                </div>
+            </header>
+
+            <!-- Chat Area -->
+            <div class="chat-messages" id="chat-messages">
+                <!-- Initial Greeting -->
+                <div class="message bot-message">
+                    <div class="message-content">
+                        Hello! I'm the AI assistant for Arham Physiotherapy. How can I help you today?
+                        <br><br>
+                        <small>I can help you with:
+                            <ul>
+                                <li>Physiotherapy services</li>
+                                <li>First session expectations</li>
+                                <li>Exercise guidance</li>
+                                <li>Appointment information</li>
+                            </ul>
+                            What would you like to know?
+                        </small>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- Input Area -->
-        <div class="chat-input-area">
-            <form id="chat-form">
-                <input type="text" id="user-input" placeholder="Type your message here..." autocomplete="off">
-                <button type="submit" id="send-btn">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <line x1="22" y1="2" x2="11" y2="13"></line>
-                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-                    </svg>
-                </button>
-            </form>
-            <div class="disclaimer">
-                AI can make mistakes. Please consult our doctors for medical advice.
+            <!-- Input Area -->
+            <div class="chat-input-area">
+                <form id="chat-form">
+                    <input type="text" id="user-input" placeholder="Type your message here..." autocomplete="off">
+                    <button type="submit" id="send-btn">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="22" y1="2" x2="11" y2="13"></line>
+                            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                        </svg>
+                    </button>
+                </form>
+                <div class="disclaimer">
+                    AI can make mistakes. Please consult our doctors for medical advice.
+                </div>
             </div>
         </div>
     </div>
 
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
+
 </html>

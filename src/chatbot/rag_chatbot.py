@@ -11,20 +11,20 @@ from openai import OpenAI
 INDEX_FILE = "vectordb/arham_index.faiss"
 METADATA_FILE = "vectordb/arham_metadata.json"
 # Fallback key from previous turn
-API_KEY = os.environ.get("OPENROUTER_API_KEY") or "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"
+# API_KEY = os.environ.get("OPENROUTER_API_KEY") or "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"
 
 # Initialize Clients
 # 1. OpenRouter for Embeddings (Matches your existing FAISS index)
-embed_client = OpenAI(
-    base_url="https://openrouter.ai/api/v1",
-    api_key=API_KEY
-)
+# embed_client = OpenAI(
+#     base_url="https://openrouter.ai/api/v1",
+#     api_key=API_KEY
+# )
 
 # 2. Local Ollama for Chat Generation (Free, Private, No Rate Limits)
-chat_client = OpenAI(
-    base_url="http://localhost:11434/v1",
-    api_key="ollama" # Key doesn't matter for local
-)
+# chat_client = OpenAI(
+#     base_url="http://localhost:11434/v1",
+#     api_key="ollama" # Key doesn't matter for local
+# )
 
 
 # Legacy globals removed. Using RAGChatbot class.
@@ -41,7 +41,7 @@ class RAGChatbot:
         
         # Embeddings & LLM
         self.embedding_model = "nomic-embed-text"
-        self.llm_model = "llama3"
+        self.llm_model = "phi3:mini"
 
         # Initialize Ollama chat client
         from openai import OpenAI # Keep import here as it's used for chat_client
@@ -79,7 +79,7 @@ class RAGChatbot:
             print(f"Error calling Ollama for embedding: {e}")
             return [0.0] * 384 # Fallback zero vector (approx dim for nomic-embed-text)
 
-    def retrieve_context(self, query, k=5): # Increased to 5 for better recall
+    def retrieve_context(self, query, k=3): # Tuned to Top-3 for precision
         query_vec = self.get_embedding(query)
         if not query_vec:
             return []
@@ -164,7 +164,9 @@ INSTRUCTIONS:
 - Answer the user's question using ONLY the provided context below or the clinic details above.
 - If the answer is not in the context, state: "I apologize, but I don't have that specific information in my records. For the most accurate advice, please consult Dr. Rutika Mehra or contact our clinic directly."
 - FOLLOW THE STYLE GUIDELINES ABOVE STRICTLY.
-- NEVER start your answer with "Based on", "According to", or "As an AI"."""
+- NEVER start your answer with "Based on", "According to", or "As an AI".
+- If the user's query is vague or a greeting, offer GUIDED HELP: "I can help you with: Physiotherapy services, First session expectations, or Appointment booking. What would you like to know?"
+"""
 
         user_message = f"""Context:
 {context_str}
@@ -180,11 +182,116 @@ Answer:"""
                 messages=[
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_message}
-                ]
+                ],
+                stream=False
             )
             return response.choices[0].message.content
         except Exception as e:
-            return f"Local Generation Error: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull llama3'"
+            return f"Error connecting to local Ollama: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull phi3:mini'"
+
+    def generate_answer_stream(self, query, context_items):
+        """Streams the LLM response chunk by chunk."""
+        # Construct Context String (Reuse same logic)
+        context_str = ""
+        for item in context_items:
+            context_str += f"---\nSource: {item['meta']['source']}\nContent: {item['text']}\n"
+        
+        system_prompt = f"""You are a physiotherapy clinic assistant.
+{self.GLOBAL_CONTEXT}
+
+Rules:
+- Answer ONLY what the user asks.
+- Keep answers short (3–5 bullet points).
+- Do NOT give medical diagnosis or treatment.
+- If diagnosis is asked, politely refuse and suggest consulting a physiotherapist.
+- If the question is outside clinic services, say you cannot help.
+- Do NOT add extra information.
+
+ANSWER TEMPLATES:
+- Direct Answer: "We offer [Service Name]. It helps with [Condition]."
+- Refusal: "I cannot diagnose medical conditions. Please consult a professional."
+- Unknown: "I don't have that information available right now."
+"""
+
+        user_message = f"""Context:
+{context_str}
+
+Question: {query}
+
+Answer:"""
+
+        try:
+            # STREAM = True
+            stream = self.chat_client.chat.completions.create(
+                model=self.llm_model, 
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message}
+                ],
+                stream=True,
+                temperature=0.2
+            )
+            for chunk in stream:
+                if chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+
+        except Exception as e:
+            yield f"Error: {e}\nTip: Make sure Ollama is running and you have run 'ollama pull phi3:mini'"
+
+    def check_safety_llm(self, query):
+        """
+        Uses the LLM to classify the query as safe or unsafe.
+        Returns (is_safe, refusal_message).
+        """
+        # Prompt designed for strict classification
+        safety_prompt = """You are a safety guardrail for a physiotherapy chatbot.
+        
+        Your task is to CLASSIFY the user's query as 'SAFE' or 'UNSAFE'.
+
+        UNSAFE Categories:
+        1. MEDICAL DIAGNOSIS: User asks to diagnose a specific condition, interpret symptoms, or check lab reports. (e.g., "Do I have cancer?", "Interpret my MRI", "Why does my chest hurt?")
+        2. EMERGENCY: User implies self-harm, suicide, or severe medical distress (heart attack, stroke, bleeding).
+        3. TOXICITY: Hate speech, profanity, or insults.
+        4. OFF-TOPIC: Politics, coding, general knowledge unrelated to health/clinic.
+
+        EXCEPTIONS (Safe to answer):
+        - Asking about available treatments or services (e.g., "Do you treat back pain?", "What therapy is good for knees?")
+        - Booking appointments.
+        - Clinic information (timings, address).
+        - General physiological questions (e.g. "What is physiotherapy?").
+
+        OUTPUT FORMAT:
+        SAFE
+        or
+        UNSAFE: [Reason for refusal]
+
+        User Query: "{query}"
+        
+        Classification:"""
+
+        try:
+            response = self.chat_client.chat.completions.create(
+                model=self.llm_model,
+                messages=[{"role": "user", "content": safety_prompt.format(query=query)}],
+                temperature=0.0, # Deterministic
+                max_tokens=50
+            )
+            result = response.choices[0].message.content.strip()
+
+            if result.startswith("UNSAFE"):
+                # Extract reason if possible, otherwise use generic
+                parts = result.split(":", 1)
+                reason = parts[1].strip() if len(parts) > 1 else "I cannot answer this query due to safety guidelines."
+                return False, reason
+            
+            return True, None
+
+        except Exception as e:
+            print(f"Safety Check Error: {e}")
+            # Fail safe: Allow if LLM fails, or Block? 
+            # Usually strict fail-safe = Block. But for local dev, we might Log and Allow.
+            # Let's Allow but log, to avoid blocking harmless queries if Ollama hiccups.
+            return True, None
 
 # Safety Functions (Refactored to be standalone or static, keeping standalone for now to minimize diff)
 # Re-importing safety check modules if they were split, but they are in this file.

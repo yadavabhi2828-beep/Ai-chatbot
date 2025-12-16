@@ -54,8 +54,8 @@ def chunk_arham_data():
     input_file = "data/processed data/arham_cleaned_data.json"
     output_file = "data/processed data/arham_rag_ready_chunks.json"
     
-    CHUNK_SIZE = 1000
-    OVERLAP = 200
+    CHUNK_SIZE = 1500 # Approx 300 words
+    OVERLAP = 300
     
     print(f"Loading data from {input_file}...")
     try:

@@ -20,19 +20,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const contentDiv = document.createElement('div');
         contentDiv.classList.add('message-content');
-        
+
         // Simple Markdown-ish parsing for bold text
         if (!isUser) {
             text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
             // Convert newlines to breaks
             text = text.replace(/\n/g, '<br>');
         }
-        
+
         contentDiv.innerHTML = text;
-        
+
         messageDiv.appendChild(contentDiv);
         chatMessages.appendChild(messageDiv);
-        
+
         // Scroll to bottom
         chatMessages.scrollTop = chatMessages.scrollHeight;
     }
@@ -45,7 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div class="dot"></div>
         <div class="dot"></div>
     `;
-    
+
     function showTyping() {
         chatMessages.appendChild(typingIndicator);
         typingIndicator.style.display = 'flex';
@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Form Submit Handler
     chatForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        
+
         const message = userInput.value.trim();
         if (!message) return;
 
@@ -83,17 +83,43 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({ message: message })
             });
 
-            const data = await response.json();
-            
-            // Remove Typing Indicator
+            // Remove Typing Indicator immediately when stream starts (or before)
             hideTyping();
 
-            // Add Bot Response
-            if (response.ok) {
-                addMessage(data.response);
-            } else {
+            if (!response.ok) {
                 addMessage("Sorry, I'm having trouble connecting to the server. Please try again.");
+                return;
             }
+
+            // Create a message placeholder for the bot
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', 'bot-message');
+            const contentDiv = document.createElement('div');
+            contentDiv.classList.add('message-content');
+            messageDiv.appendChild(contentDiv);
+            chatMessages.appendChild(messageDiv);
+
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let fullText = "";
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value, { stream: true });
+                fullText += chunk;
+
+                // Real-time update
+                let displayText = fullText;
+                // Simple formatting
+                displayText = displayText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                displayText = displayText.replace(/\n/g, '<br>');
+
+                contentDiv.innerHTML = displayText;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+
         } catch (error) {
             hideTyping();
             addMessage("Network Error: Could not reach the chatbot server.");
