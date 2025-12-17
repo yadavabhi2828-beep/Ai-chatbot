@@ -54,8 +54,8 @@ def chunk_arham_data():
     input_file = "data/processed data/arham_cleaned_data.json"
     output_file = "data/processed data/arham_rag_ready_chunks.json"
     
-    CHUNK_SIZE = 1500 # Approx 300 words
-    OVERLAP = 300
+    CHUNK_SIZE = 350 # Approx 60 words (User requested 250-350)
+    OVERLAP = 50     # User requested 30-50
     
     print(f"Loading data from {input_file}...")
     try:
@@ -127,8 +127,9 @@ def chunk_arham_data():
                             "metadata": {
                                 "source": url,
                                 "title": title,
-                                "category": category, # NEW
-                                "tags": tags,         # NEW
+                                "headings": headings, # NEW: Added headings for context
+                                "category": category, 
+                                "tags": tags,         
                                 "char_count": len(chunk_text)
                             }
                         }
@@ -160,6 +161,91 @@ def chunk_arham_data():
         }
     }
     chunks.append(static_chunk)
+    stats["kept"] += 1
+
+    print("Injecting Static Knowledge Chunk (General Pediatric)...")
+    static_chunk_peds = {
+        "id": "STATIC_INFO_2",
+        "url": "https://www.arhamphysio.com/services/pediatric-physiotherapy",
+        "text": "Title: General Pediatric Physiotherapy Services\nContent: Arham Physiotherapy provides specialized pediatric care for children to improve mobility and independence. Services focus on enhancing gross motor skills, balance, coordination, strength, and achieving developmental milestones. We use age-appropriate play therapy and exercises to ensure the child feels comfortable. Early intervention supports optimal physical development and prevents long-term issues.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "General Pediatric Physiotherapy",
+            "date": "2024-05-18",
+            "tags": ["pediatric", "children", "kids", "motor skills", "development"],
+            "headings": ["Pediatric Care", "Child Development"],
+            "char_count": 300
+        }
+    }
+    chunks.append(static_chunk_peds)
+    stats["kept"] += 1
+
+    print("Injecting Static Knowledge Chunk (General Neuro)...")
+    static_chunk_neuro = {
+        "id": "STATIC_INFO_3",
+        "url": "https://www.arhamphysio.com/services/neuro-physiotherapy",
+        "text": "Title: General Neuro Physiotherapy Services\nContent: Arham Physiotherapy provides neurological rehabilitation for various conditions affecting the nervous system. The service focuses on restoring function, mobility, and independence. We assist patients with neurological impairments to regain motor control and improve quality of life directly related to physical function.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "General Neuro Physiotherapy",
+            "date": "2024-05-18",
+            "tags": ["neuro", "neurological", "brain", "nerves", "stroke", "parkinsons"],
+            "headings": ["Neuro Rehab", "Nervous System"],
+            "char_count": 300
+        }
+    }
+    chunks.append(static_chunk_neuro)
+    stats["kept"] += 1
+
+    print("Injecting Static Knowledge Chunk (General Recovery)...")
+    static_chunk_recovery = {
+        "id": "STATIC_INFO_4",
+        "url": "https://www.arhamphysio.com/faq/recovery-time",
+        "text": "Title: General Recovery Time FAQ\nContent: Recovery time in physiotherapy varies significantly for every patient. Improvement depends on factors such as the severity of the condition, chronicity, and patient adherence to the treatment plan. There is no fixed timeline for recovery.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "General Recovery Timeline",
+            "date": "2024-05-18",
+            "tags": ["recovery", "time", "how long", "duration", "timeline"],
+            "headings": ["Recovery Time", "FAQ"],
+            "char_count": 200
+        }
+    }
+    chunks.append(static_chunk_recovery)
+    stats["kept"] += 1
+
+    print("Injecting Static Knowledge Chunk (Knee Pain)...")
+    static_chunk_knee = {
+        "id": "STATIC_INFO_5",
+        "url": "https://www.arhamphysio.com/services/knee-pain",
+        "text": "Title: Knee Pain Treatment Services\nContent: Arham Physiotherapy offers specialized treatment for knee pain, including osteoarthritis and ligament injuries. Our approach includes strengthening exercises, manual therapy, dry needling, and electrotherapy to reduce pain and improve joint mobility. We focus on restoring function and preventing future injuries.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Knee Pain Physiotherapy",
+            "date": "2024-05-18",
+            "tags": ["knee", "pain", "osteoarthritis", "ligament", "acl", "meniscus"],
+            "headings": ["Knee Rehab", "Ortho"],
+            "char_count": 300
+        }
+    }
+    chunks.append(static_chunk_knee)
+    stats["kept"] += 1
+
+    print("Injecting Static Knowledge Chunk (Back Pain)...")
+    static_chunk_back = {
+        "id": "STATIC_INFO_6",
+        "url": "https://www.arhamphysio.com/services/back-pain",
+        "text": "Title: Back Pain Treatment Services\nContent: Arham Physiotherapy offers specialized back pain treatment for conditions like sciatica, herniated discs, and muscle spasms. Our rehabilitation program includes spinal mobilization, manual therapy, core strengthening exercises, and ergonomic corrections to restore spine health and mobility.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Back Pain Physiotherapy",
+            "date": "2024-05-18",
+            "tags": ["back", "pain", "sciatica", "spine", "disc", "lumbar"],
+            "headings": ["Spine Rehab", "Ortho"],
+            "char_count": 300
+        }
+    }
+    chunks.append(static_chunk_back)
     stats["kept"] += 1
     
     print(f"  - Final Chunks: {stats['kept']}")

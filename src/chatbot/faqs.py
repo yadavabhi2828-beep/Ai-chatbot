@@ -31,16 +31,16 @@ We recommend calling during working hours (Mon-Sat, 9AM-7PM) to ensure immediate
         "answer": """**Consultation Fees:**
 Our charges vary based on the treatment required. Please contact best to verify the latest consultation fees directly at +91-9876543210."""
     },
-    "services": {
-        "keywords": ["services", "treatment list", "what do you treat", "offer"],
-        "answer": """**Our Services Include:**
-- Orthopedic & Neuro Physiotherapy
-- Sports Injury Rehabilitation
-- Pediatric & Geriatric Care
-- Post-Operative Rehab
-- Manual Therapy & Dry Needling
-- Weight Loss Programs"""
-    },
+    # "services": {
+    #     "keywords": ["services", "treatment list", "what do you treat", "offer"],
+    #     "answer": """**Our Services Include:**
+    # - Orthopedic & Neuro Physiotherapy
+    # - Sports Injury Rehabilitation
+    # - Pediatric & Geriatric Care
+    # - Post-Operative Rehab
+    # - Manual Therapy & Dry Needling
+    # - Weight Loss Programs"""
+    # },
     "home visit": {
         "keywords": ["home visit", "home therapy", "come to my house"],
         "answer": """**Home Visits:**
