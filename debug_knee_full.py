@@ -9,14 +9,10 @@ print(f"Query: {query}")
 
 context_items = bot.retrieve_context(query)
 print(f"\n--- Retrieved {len(context_items)} Chunks ---")
-found_services_list = False
 for i, item in enumerate(context_items):
-    title = item['meta'].get('title')
-    print(f"\n[Chunk {i+1}] Source: {item['meta']['source']} | Title: {title}")
-    if title == "All Services List":
-        found_services_list = True
+    print(f"\n[Chunk {i+1}] Source: {item['meta']['source']} | Title: {item['meta'].get('title')}")
+    print(f"Text Preview: {item['text'][:150]}...")
 
-if found_services_list:
-    print("\nFAIL: 'All Services List' was retrieved!")
-else:
-    print("\nSUCCESS: 'All Services List' was NOT retrieved (Specific Injection Logic Works).")
+print("\n--- Generating Answer ---")
+ans = bot.generate_answer(query, context_items)
+print(f"\n[Final Answer]:\n{ans}")

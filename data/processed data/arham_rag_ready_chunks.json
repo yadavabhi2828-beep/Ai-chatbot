@@ -38664,7 +38664,7 @@
     {
         "id": "STATIC_INFO_5",
         "url": "https://www.arhamphysio.com/services/knee-pain",
-        "text": "Title: Knee Pain Treatment Services\nContent: Arham Physiotherapy offers specialized treatment for knee pain, including osteoarthritis and ligament injuries. Our approach includes strengthening exercises, manual therapy, dry needling, and electrotherapy to reduce pain and improve joint mobility. We focus on restoring function and preventing future injuries.",
+        "text": "Title: Knee Pain Treatment Services\nContent: Arham Physiotherapy provides specialized knee pain management using advanced modalities like High Intensity Class 4 Laser and Matrix Rhythm Therapy. Our treatment protocols include biomechanical assessment, manual therapy, and supervised rehabilitation to restore mobility and function.",
         "metadata": {
             "source": "STATIC_HARDCODED",
             "title": "Knee Pain Physiotherapy",
@@ -38705,6 +38705,183 @@
                 "Ortho"
             ],
             "char_count": 300
+        }
+    },
+    {
+        "id": "STATIC_INFO_7",
+        "url": "https://www.arhamphysio.com/services/cupping",
+        "text": "Title: Cupping Therapy\nContent: Cupping therapy uses suction cups to improve blood circulation and relieve muscle tension. It creates a vacuum effect that lifts the tissue, which helps in reducing pain, inflammation, and promoting relaxation. It is often used as a complementary treatment.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Cupping Therapy",
+            "date": "2024-05-18",
+            "tags": [
+                "cupping",
+                "therapy",
+                "suction"
+            ],
+            "headings": [
+                "Modalities",
+                "Relaxation"
+            ],
+            "char_count": 250
+        }
+    },
+    {
+        "id": "STATIC_INFO_8",
+        "url": "https://www.arhamphysio.com/team",
+        "text": "Title: Medical Team Profiles\nContent: Dr. Zinkal Shah is the founder of Arham Physiotherapy and a senior consultant with expertise in orthopedic rehabilitation. Dr. Rutika Mehra is a key team member specializing in Nerve/Muscle Disorders and Ribs/Buttock Pain. They lead a team of qualified physiotherapists.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Medical Team",
+            "date": "2024-05-18",
+            "tags": [
+                "doctor",
+                "team",
+                "zinkal",
+                "rutika",
+                "founder",
+                "physiotherapist"
+            ],
+            "headings": [
+                "Team",
+                "Staff"
+            ],
+            "char_count": 300
+        }
+    },
+    {
+        "id": "STATIC_INFO_9",
+        "url": "https://www.arhamphysio.com/services/dry-needling",
+        "text": "Title: Dry Needling Therapy\nContent: Dry needling is a technique using thin monofilament needles to release muscle trigger points. It helps reduce muscle pain, improve range of motion, and decrease tightness. It is strictly performed by certified practitioners at Arham Physiotherapy.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Dry Needling",
+            "date": "2024-05-18",
+            "tags": [
+                "dry needling",
+                "needles",
+                "trigger points",
+                "pain",
+                "myofascial"
+            ],
+            "headings": [
+                "Modalities",
+                "Pain Relief"
+            ],
+            "char_count": 250
+        }
+    },
+    {
+        "id": "STATIC_INFO_10",
+        "url": "https://www.arhamphysio.com/services/chiropractic",
+        "text": "Title: Chiropractic Adjustments\nContent: Chiropractic adjustments involve skilled manipulation of the spine and joints to improve alignment and mobility. At Arham Physiotherapy, this manual therapy helps reduce pain, restore function, and support the body's natural healing process. It is performed by trained specialists.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Chiropractic Therapy",
+            "date": "2024-05-18",
+            "tags": [
+                "chiropractic",
+                "adjustment",
+                "spine",
+                "manipulation",
+                "alignment"
+            ],
+            "headings": [
+                "Modalities",
+                "Spine Care"
+            ],
+            "char_count": 300
+        }
+    },
+    {
+        "id": "STATIC_INFO_11",
+        "url": "https://www.arhamphysio.com/services/electrotherapy",
+        "text": "Title: Electrotherapy (IFT/TENS/Ultrasound)\nContent: Electrotherapy modalities like IFT (Interferential Therapy), TENS, and Ultrasound use electrical waves to reduce pain, inflammation, and muscle spasms. They promote healing by increasing blood flow and stimulating nerves. Used for acute and chronic pain relief.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Electrotherapy",
+            "date": "2024-05-18",
+            "tags": [
+                "ift",
+                "tens",
+                "ultrasound",
+                "electrotherapy",
+                "current",
+                "electrical"
+            ],
+            "headings": [
+                "Modalities",
+                "Pain Relief"
+            ],
+            "char_count": 300
+        }
+    },
+    {
+        "id": "STATIC_INFO_12",
+        "url": "https://www.arhamphysio.com/services/laser-therapy",
+        "text": "Title: Class 4 Laser Therapy\nContent: High Intensity Class 4 Laser Therapy is a non-invasive treatment that uses focused light to penetrate deep into tissues. It rapidly reduces pain, inflammation, and accelerates cellular repair. It is safe, painless, and suitable for all ages, including pediatric patients (children). It is effective for acute and chronic conditions including sports injuries.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Laser Therapy",
+            "date": "2024-05-18",
+            "tags": [
+                "laser",
+                "class 4",
+                "light therapy",
+                "pain relief",
+                "healing",
+                "pediatric"
+            ],
+            "headings": [
+                "Modalities",
+                "Advanced Tech"
+            ],
+            "char_count": 320
+        }
+    },
+    {
+        "id": "STATIC_INFO_13",
+        "url": "https://www.arhamphysio.com/about",
+        "text": "Title: What is Physiotherapy?\nContent: Physiotherapy is a healthcare profession that uses exercise, manual therapy, and advanced modalities to restore movement and function. It focuses on injury prevention, rehabilitation, and improving quality of life.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Physiotherapy Definition",
+            "date": "2024-05-18",
+            "tags": [
+                "definition",
+                "what is",
+                "overview"
+            ],
+            "headings": [
+                "About",
+                "General"
+            ],
+            "char_count": 200
+        }
+    },
+    {
+        "id": "STATIC_INFO_14",
+        "url": "https://www.arhamphysio.com/services/manual-therapy",
+        "text": "Title: Manual Therapy & Mobilization\nContent: Arham Physiotherapy provides expert manual therapy including:\n1. Mobilization Techniques: Joint and soft tissue mobilization to reduce inflammation and restore mobility.\n2. Spinal Decompression Therapy: Non-surgical treatment to reduce spine pressure and relieve pain from slipped discs or nerve compression.\n3. Manual Stretching: Targeted stretches to release tension and improve flexibility.\n4. Posture Correction: Specialized training and strengthening to address root causes of back pain.",
+        "metadata": {
+            "source": "STATIC_HARDCODED",
+            "title": "Manual Therapy & Mobilization",
+            "date": "2024-05-18",
+            "tags": [
+                "spine",
+                "mobilization",
+                "manual therapy",
+                "back",
+                "decompression",
+                "stretching",
+                "posture"
+            ],
+            "headings": [
+                "Services",
+                "Manual Therapy"
+            ],
+            "char_count": 450
         }
     }
 ]

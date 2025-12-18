@@ -36,27 +36,32 @@ def chat():
 
     # STREAMING RESPONSE GENERATOR
     def generate():
-        # 1. Safety Check (LLM-based)
-        is_safe, refusal_msg = bot.check_safety_llm(user_input)
+        # 1. Advanced Safety Check with Sanitization
+        is_safe, result = bot.sanitize_and_check_safety(user_input)
+        
         if not is_safe:
-            yield refusal_msg
+            # Blocked - malicious query even after sanitization
+            yield result
             return
+        
+        # If safe, result contains either original query or sanitized query
+        actual_query = result
 
-        # 1.5 FAQ Check (Manual Priority)
+        # 1.5 FAQ Check (Manual Priority) - use sanitized query
         from chatbot.faqs import check_faq
-        faq_response = check_faq(user_input)
+        faq_response = check_faq(actual_query)
         if faq_response:
              yield faq_response
              return
 
         try:
-            # 2. Retrieval
-            context = bot.retrieve_context(user_input)
+            # 2. Retrieval - use sanitized query
+            context = bot.retrieve_context(actual_query)
             
-            # 3. Generation (Streaming)
+            # 3. Generation (Streaming) - use sanitized query
             # Note: We skip 'validate_output' for streaming because we can't regex check a partial stream easily.
             # We rely on the system prompt's "Bad Response" examples for safety here.
-            for chunk in bot.generate_answer_stream(user_input, context):
+            for chunk in bot.generate_answer_stream(actual_query, context):
                 yield chunk
                 
         except Exception as e:
